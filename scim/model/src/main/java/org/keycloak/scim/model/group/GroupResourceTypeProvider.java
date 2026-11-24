@@ -72,8 +72,7 @@ public class GroupResourceTypeProvider extends AbstractScimResourceTypeProvider<
 
     @Override
     protected Group onCreate(Group group) {
-        RealmModel realm = session.getContext().getRealm();
-        GroupModel model = session.groups().createGroup(realm, group.getDisplayName());
+        GroupModel model = createModel(group.getDisplayName());
         populate(model, group);
         group.setCreatedTimestamp(model.getCreatedTimestamp());
         group.setLastModifiedTimestamp(model.getLastModifiedTimestamp());
@@ -112,16 +111,47 @@ public class GroupResourceTypeProvider extends AbstractScimResourceTypeProvider<
         return resource;
     }
 
+    protected GroupModel createModel(String name) {
+        return session.groups().createGroup(session.getContext().getRealm(), name);
+    }
+
     @Override
     protected GroupModel getModel(String id) {
         RealmModel realm = session.getContext().getRealm();
         GroupModel model = session.groups().getGroupById(realm, id);
 
-        if (model == null || Type.REALM.equals(model.getType())) {
+        if (model == null || isManagedGroup(model)) {
             return model;
         }
 
         return null;
+    }
+
+    protected boolean isManagedGroup(GroupModel model) {
+        return Type.REALM.equals(model.getType());
+    }
+
+    protected Stream<GroupModel> getUnfilteredGroups(RealmModel realm, int firstResult, int maxResults) {
+        return session.groups().getTopLevelGroupsStream(realm, firstResult, maxResults);
+    }
+
+    protected long countUnfilteredGroups(RealmModel realm) {
+        return session.groups().getGroupsCount(realm, true);
+    }
+
+    /**
+     * Restricts a filtered query to the top-level groups this provider manages and the caller may access.
+     */
+    protected List<Predicate> getScopePredicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<GroupEntity> root) {
+        RealmModel realm = session.getContext().getRealm();
+        List<Predicate> predicates = new ArrayList<>();
+
+        predicates.add(cb.equal(root.get("realm"), realm.getId()));
+        predicates.add(cb.equal(root.get("type"), GroupModel.Type.REALM.intValue()));
+        predicates.add(cb.equal(root.get("parentId"), GroupEntity.TOP_PARENT_ID));
+        predicates.addAll(AdminPermissionsSchema.SCHEMA.applyAuthorizationFilters(session, AdminPermissionsSchema.GROUPS, realm, cb, query, root));
+
+        return predicates;
     }
 
     @Override
@@ -149,7 +179,7 @@ public class GroupResourceTypeProvider extends AbstractScimResourceTypeProvider<
                     .map(entity -> session.groups().getGroupById(realm, entity.getId()))
                     .filter(Objects::nonNull));
         } else {
-            return session.groups().getTopLevelGroupsStream(realm, searchRequest.getStartIndex() - 1, searchRequest.getCount());
+            return getUnfilteredGroups(realm, searchRequest.getStartIndex() - 1, searchRequest.getCount());
         }
     }
 
@@ -176,7 +206,7 @@ public class GroupResourceTypeProvider extends AbstractScimResourceTypeProvider<
             query.select(cb.countDistinct(root)).where(predicates);
             return em.createQuery(query).getSingleResult();
         } else {
-            return session.groups().getGroupsCount(realm, true);
+            return countUnfilteredGroups(realm);
         }
     }
 
@@ -233,12 +263,7 @@ public class GroupResourceTypeProvider extends AbstractScimResourceTypeProvider<
         ScimJPAPredicateEvaluator evaluator = new ScimJPAPredicateEvaluator(this, getSchemas(), cb, query, root, authCheck);
         predicates.add(evaluator.visit(filterContext).predicate());
 
-        // apply realm restriction and group type restrictions
-        predicates.add(cb.equal(root.get("realm"), realm.getId()));
-        predicates.add(cb.equal(root.get("type"), GroupModel.Type.REALM.intValue()));
-        predicates.add(cb.equal(root.get("parentId"), GroupEntity.TOP_PARENT_ID));
-
-        predicates.addAll(AdminPermissionsSchema.SCHEMA.applyAuthorizationFilters(session, AdminPermissionsSchema.GROUPS, realm, cb, query, root));
+        predicates.addAll(getScopePredicates(cb, query, root));
 
         return predicates;
     }
