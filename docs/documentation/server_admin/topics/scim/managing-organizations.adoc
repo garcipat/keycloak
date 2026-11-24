@@ -1,11 +1,11 @@
 [id="scim-managing-organizations_{context}"]
 
 [[_scim_managing_organizations_]]
-= Managing organization members
+= Managing organization members and groups
 [role="_abstract"]
 
 When <<_managing_organizations,organizations>> are enabled for the realm, each organization has its own SCIM endpoint.
-It manages only the members of that organization, so an identity provider that provisions users for one tenant cannot
+It manages only the members and groups of that organization, so an identity provider that provisions users for one tenant cannot
 reach users of the realm or of other organizations.
 
 The endpoint is available at:
@@ -16,9 +16,10 @@ The endpoint is available at:
 ----
 
 where `\{alias}` is the alias of the organization, encoded as a URL path segment. The endpoint supports the `/Users`
-resource and the discovery endpoints `/ServiceProviderConfig`, `/ResourceTypes`, and `/Schemas`. Organizations whose alias
-contains a semicolon (`;`) cannot use the endpoint, because {project_name} rejects request paths with semicolons. Neither
-can organizations whose alias is `.` or `..`, because URL normalization removes these path segments.
+and `/Groups` resources and the discovery endpoints `/ServiceProviderConfig`, `/ResourceTypes`, and `/Schemas`.
+Organizations whose alias contains a semicolon (`;`) cannot use the endpoint, because {project_name} rejects request
+paths with semicolons. Neither can organizations whose alias is `.` or `..`, because URL normalization removes these
+path segments.
 
 == Behavior
 
@@ -29,6 +30,12 @@ can organizations whose alias is `.` or `..`, because URL normalization removes 
   membership.
 * Deleting a user removes the user from the realm. If the user is also a member of another organization, the user is
   only removed from this organization.
+* Creating a group creates a top-level <<_managing_organizations,organization group>>. Group names are unique within
+  the organization, so two organizations can each have a group with the same name.
+* Listing and filtering groups return the top-level groups of the organization. Groups of the realm and of other
+  organizations are reported as not found (`404`).
+* Only members of the organization can be added to its groups. Adding another user fails with `400`. Removing a user
+  from a group keeps the user a member of the organization.
 
 == Granting access to an organization
 
@@ -38,16 +45,16 @@ permission to view or manage the users of the realm:
 [cols="1,2",options="header"]
 |===
 | Operation | Required permission
-| Read members, discovery endpoints
+| Read members, groups, and discovery endpoints
 | `view` on the organization
-| Create members
+| Create members and groups
 | `manage` on the organization
-| Update and delete members
+| Update and delete members and groups, change group membership
 | `view` and `manage` on the organization
 |===
 
 With fine-grained admin permissions, the `manage` scope on an organization does not include `view`. Grant both scopes
-to a client that updates or deletes members.
+to a client that updates or deletes members or groups.
 
 The `view-organizations` and `manage-organizations` roles from the `realm-management` client grant these permissions
 for every organization in the realm. To restrict a client to a single organization, enable

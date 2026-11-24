@@ -2,6 +2,7 @@ package org.keycloak.tests.scim.tck;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.ws.rs.core.Response.Status;
 
@@ -228,10 +229,9 @@ public class OrganizationMemberTest extends AbstractOrganizationScimTest {
     }
 
     @Test
-    public void testUnknownOrganizationAndUnsupportedResourceTypeAreNotFound() {
+    public void testUnknownOrganizationAndResourceTypeAreNotFound() {
         assertStatus(Status.NOT_FOUND, () -> clientA.organization("unknown").users().getAll());
         assertStatus(Status.NOT_FOUND, () -> organizationA().get("Unknown"));
-        assertStatus(Status.NOT_FOUND, () -> organizationA().groups().getAll("displayName pr"));
     }
 
     @Test
@@ -239,9 +239,9 @@ public class OrganizationMemberTest extends AbstractOrganizationScimTest {
         ScimClient organizationA = organizationA();
 
         assertNotNull(organizationA.config().get());
-        assertEquals(List.of("User"), organizationA.resourceTypes().getAll().getResources().stream().map(ResourceType::getName).toList());
+        assertEquals(Set.of("User", "Group"), organizationA.resourceTypes().getAll().getResources().stream().map(ResourceType::getName).collect(Collectors.toSet()));
         List<String> schemas = organizationA.schemas().getAll().getResources().stream().map(Schema::getId).toList();
         assertTrue(schemas.contains(Scim.USER_CORE_SCHEMA));
-        assertFalse(schemas.contains(Scim.GROUP_CORE_SCHEMA));
+        assertTrue(schemas.contains(Scim.GROUP_CORE_SCHEMA));
     }
 }

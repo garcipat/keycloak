@@ -1,6 +1,7 @@
 package org.keycloak.scim.resource;
 
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.keycloak.authorization.fgap.AdminPermissionsSchema;
 import org.keycloak.models.GroupModel;
@@ -99,5 +100,36 @@ public final class ScimOrganizationContext {
 
             return organizations.removeMember(organization, user);
         });
+    }
+
+    /**
+     * @return whether the group is a group of the organization, excluding the internal group that holds every member
+     */
+    public boolean isGroupOf(GroupModel group) {
+        return GroupModel.Type.ORGANIZATION.equals(group.getType())
+                && group.getOrganization() != null
+                && organization.getId().equals(group.getOrganization().getId())
+                && !group.getId().equals(getOrganizationGroup().getId());
+    }
+
+    public GroupModel createGroup(String name) {
+        return organizations.createGroup(organization, name, null);
+    }
+
+    public Stream<GroupModel> getTopLevelGroups(Integer firstResult, Integer maxResults) {
+        return organizations.getTopLevelGroups(organization, firstResult, maxResults);
+    }
+
+    public Stream<UserModel> getGroupMembers(GroupModel group) {
+        return AdminPermissionsSchema.runWithoutAuthorization(session,
+                () -> session.users().getGroupMembersStream(session.getContext().getRealm(), group).toList()).stream();
+    }
+
+    /**
+     * The groups of a user exclude organization groups, so the membership is read from the organization.
+     */
+    public boolean isDirectMember(UserModel user, GroupModel group) {
+        return AdminPermissionsSchema.runWithoutAuthorization(session,
+                () -> organizations.getOrganizationGroupsByMember(organization, user).anyMatch(member -> member.getId().equals(group.getId())));
     }
 }

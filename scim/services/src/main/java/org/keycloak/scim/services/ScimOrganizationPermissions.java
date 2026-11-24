@@ -12,11 +12,12 @@ import org.keycloak.services.resources.admin.AdminAuth;
 import org.keycloak.services.resources.admin.fgap.AdminPermissions;
 import org.keycloak.services.resources.admin.fgap.OrganizationPermissionEvaluator;
 
+import static org.keycloak.authorization.fgap.AdminPermissionsSchema.GROUPS_RESOURCE_TYPE;
 import static org.keycloak.authorization.fgap.AdminPermissionsSchema.USERS_RESOURCE_TYPE;
 
 /**
  * Permissions of a SCIM request scoped to an organization: the caller's permission to view or manage the
- * organization grants access to its members, and to nothing outside the organization.
+ * organization grants access to its members and groups, and to nothing outside the organization.
  */
 final class ScimOrganizationPermissions implements Permissions {
 
@@ -43,6 +44,10 @@ final class ScimOrganizationPermissions implements Permissions {
             return (model == null || ScimOrganizationContext.get(session).isMember((UserModel) model)) && hasOrganizationPermission(scope);
         }
 
+        if (GROUPS_RESOURCE_TYPE.equals(resourceType)) {
+            return (model == null || ScimOrganizationContext.get(session).isGroupOf((GroupModel) model)) && hasOrganizationPermission(scope);
+        }
+
         return false;
     }
 
@@ -58,8 +63,8 @@ final class ScimOrganizationPermissions implements Permissions {
 
     private boolean hasOrganizationPermission(String scope) {
         return switch (scope) {
-            case AdminPermissionsSchema.VIEW, AdminPermissionsSchema.QUERY -> organizationPermissions.canView(organization);
-            case AdminPermissionsSchema.MANAGE -> organizationPermissions.canManage(organization);
+            case AdminPermissionsSchema.VIEW, AdminPermissionsSchema.QUERY, AdminPermissionsSchema.VIEW_MEMBERS -> organizationPermissions.canView(organization);
+            case AdminPermissionsSchema.MANAGE, AdminPermissionsSchema.MANAGE_MEMBERSHIP, AdminPermissionsSchema.MANAGE_GROUP_MEMBERSHIP -> organizationPermissions.canManage(organization);
             default -> false;
         };
     }

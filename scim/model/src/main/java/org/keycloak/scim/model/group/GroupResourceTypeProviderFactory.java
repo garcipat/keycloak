@@ -13,12 +13,19 @@ package org.keycloak.scim.model.group;
 import org.keycloak.Config.Scope;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakSessionFactory;
+import org.keycloak.scim.resource.ScimOrganizationContext;
 import org.keycloak.scim.resource.spi.ScimResourceTypeProviderFactory;
 
 public class GroupResourceTypeProviderFactory implements ScimResourceTypeProviderFactory<GroupResourceTypeProvider> {
 
     @Override
     public GroupResourceTypeProvider create(KeycloakSession session) {
+        ScimOrganizationContext organization = ScimOrganizationContext.get(session);
+
+        if (organization != null) {
+            return new OrganizationGroupResourceTypeProvider(session, organization);
+        }
+
         return new GroupResourceTypeProvider(session);
     }
 

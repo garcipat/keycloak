@@ -42,9 +42,9 @@ For more details, see link:{adminguide_link}#_extending-group-permissions-to-sub
 == SCIM endpoint per organization
 
 Each organization now has its own SCIM endpoint at `/realms/\{realm}/scim/organizations/\{alias}/v2`.
-Users created through it become members of the organization, and only members of the organization are visible.
+Users created through it become members of the organization, groups created through it become organization groups, and only members and groups of the organization are visible.
 Access is granted by the permission to view or manage the organization, so a provisioning client can be restricted to a single organization with fine-grained admin permissions.
-For more details, see the link:{adminguide_link}#_scim_managing_organizations_[Managing organization members] documentation.
+For more details, see the link:{adminguide_link}#_scim_managing_organizations_[Managing organization members and groups] documentation.
 
 = Security and Standards
 

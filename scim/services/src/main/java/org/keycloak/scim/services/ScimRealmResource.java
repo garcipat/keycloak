@@ -26,7 +26,7 @@ public class ScimRealmResource {
 
     private static final Logger logger = Logger.getLogger(ScimRealmResource.class);
 
-    private static final Set<String> ORGANIZATION_RESOURCE_TYPES = Set.of("Users", "ResourceTypes", "Schemas", "ServiceProviderConfig");
+    private static final Set<String> ORGANIZATION_RESOURCE_TYPES = Set.of("Users", "Groups", "ResourceTypes", "Schemas", "ServiceProviderConfig");
 
     private final KeycloakSession session;
     private final AdminAuth auth;

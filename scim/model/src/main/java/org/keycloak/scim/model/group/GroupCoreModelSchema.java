@@ -73,7 +73,7 @@ public final class GroupCoreModelSchema extends AbstractModelSchema<GroupModel, 
                 Stream<UserModel> members = Stream.empty();
 
                 if (permissions.hasPermission(model, AdminPermissionsSchema.GROUPS_RESOURCE_TYPE, AdminPermissionsSchema.VIEW_MEMBERS)) {
-                    members = session.users().getGroupMembersStream(realm, model)
+                    members = getMembers(session, realm, model)
                             .filter(this::canViewUser);
                 }
 
@@ -164,7 +164,7 @@ public final class GroupCoreModelSchema extends AbstractModelSchema<GroupModel, 
                             throw new ModelValidationException("User with id " + member.getValue() + " not found");
                         }
                         checkRequireManageGroupMembership(ScimOrganizationContext.getPermissions(session), user);
-                        if (RoleUtils.isDirectMember(user.getGroupsStream(), model)) {
+                        if (isDirectMember(session, user, model)) {
                             user.leaveGroup(model);
                             membershipChanges.add(new MembershipChange(model, user, false));
                         }
@@ -184,7 +184,7 @@ public final class GroupCoreModelSchema extends AbstractModelSchema<GroupModel, 
                             throw new ModelValidationException("User with id " + member.getValue() + " not found");
                         }
                         checkRequireManageGroupMembership(ScimOrganizationContext.getPermissions(session), user);
-                        if (!RoleUtils.isDirectMember(user.getGroupsStream(), model)) {
+                        if (!isDirectMember(session, user, model)) {
                             user.joinGroup(model);
                             membershipChanges.add(new MembershipChange(model, user, true));
                         }
@@ -232,8 +232,8 @@ public final class GroupCoreModelSchema extends AbstractModelSchema<GroupModel, 
         }
     }
 
-    private static void checkGroupMembershipPermission(Permissions permissions, GroupModel group) {
-        if (GroupModel.Type.ORGANIZATION.equals(group.getType()) && group.getOrganization() != null) {
+    private void checkGroupMembershipPermission(Permissions permissions, GroupModel group) {
+        if (GroupModel.Type.ORGANIZATION.equals(group.getType()) && group.getOrganization() != null && !isGroupOfBoundOrganization(group)) {
             throw new ModelValidationException("Invalid group");
         }
         if (permissions.isAdminGroup(group)) {
@@ -242,6 +242,21 @@ public final class GroupCoreModelSchema extends AbstractModelSchema<GroupModel, 
         if (!permissions.hasPermission(group, AdminPermissionsSchema.GROUPS_RESOURCE_TYPE, AdminPermissionsSchema.MANAGE_MEMBERSHIP)) {
             throw new ForbiddenException();
         }
+    }
+
+    private boolean isGroupOfBoundOrganization(GroupModel group) {
+        ScimOrganizationContext organization = ScimOrganizationContext.get(session);
+        return organization != null && organization.isGroupOf(group);
+    }
+
+    private static Stream<UserModel> getMembers(KeycloakSession session, RealmModel realm, GroupModel group) {
+        ScimOrganizationContext organization = ScimOrganizationContext.get(session);
+        return organization == null ? session.users().getGroupMembersStream(realm, group) : organization.getGroupMembers(group);
+    }
+
+    private static boolean isDirectMember(KeycloakSession session, UserModel user, GroupModel group) {
+        ScimOrganizationContext organization = ScimOrganizationContext.get(session);
+        return organization == null ? RoleUtils.isDirectMember(user.getGroupsStream(), group) : organization.isDirectMember(user, group);
     }
 
     private void checkRequireManageGroupMembership(Permissions permissions, UserModel model) {
